@@ -1,0 +1,54 @@
+version: "3.9"
+
+services:
+  app:
+    build: ./docker/php
+    container_name: bookstore_app
+    volumes:
+      - .:/var/www/html
+    ports:
+      - "8080:80"
+    environment:
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: bookstore
+      DB_USER: bookstore
+      DB_PASS: secret
+    # Run user seeder (generates real bcrypt hashes) then start Apache
+    command: bash -c "php /var/www/html/docker/seed.php && apache2-foreground"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: mysql:8.0
+    container_name: bookstore_db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: rootsecret
+      MYSQL_DATABASE: bookstore
+      MYSQL_USER: bookstore
+      MYSQL_PASSWORD: secret
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./docker/mysql/init:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "bookstore", "-psecret"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+  phpmyadmin:
+    image: phpmyadmin:5
+    container_name: bookstore_pma
+    environment:
+      PMA_HOST: db
+      PMA_USER: bookstore
+      PMA_PASSWORD: secret
+    ports:
+      - "8081:80"
+    depends_on:
+      - db
+
+volumes:
+  db_data:
